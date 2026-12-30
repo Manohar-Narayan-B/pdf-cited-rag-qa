@@ -1,6 +1,5 @@
 # CampusAsk
 
-![checks](https://github.com/callmevanshh/campusask/actions/workflows/ci.yml/badge.svg)
 
 Cited answers to questions about IIIT Delhi's academic rules and campus policies, drawn only from official public documents. Every answer shows the document, version, section and page, with a link to the PDF at that page, so it can be checked.
 
@@ -39,9 +38,7 @@ Not indexed (no document found yet): academic calendar, scholarships, certificat
 Stack: Python 3.12, FastAPI, PyMuPDF, rank-bm25, snowballstemmer, Gemini API, Render (free tier), UptimeRobot, GitHub Actions. Locally, sentence-transformers (`all-MiniLM-L6-v2`) can be used for hybrid search; production runs keyword-only.
 
 ## Evaluation
-I wrote question sets and measured retrieval and answers instead of eyeballing them. `hit@k` means a chunk from the correct page (or containing a phrase that proves the answer) is in the top k. Numbers are for the keyword search used in production; the model sees six to eight chunks.
 
-| Set | Answerable questions | hit@1 | hit@3 | hit@6 |
 |---|---|---|---|---|
 | Dev | 37 | 78% | 100% | 100% |
 | Test (written after the dev set) | 15 | 93% | 100% | 100% |
@@ -49,17 +46,13 @@ I wrote question sets and measured retrieval and answers instead of eyeballing t
 | Very short questions | 11 | 82% | 100% | 100% |
 | Program-specific | 7 | 86% | 100% | 100% |
 
-hit@1 is lower than hit@3 because some rules exist twice (the Evaluation Policy repeats the UG grading table); the model sees several chunks, so this rarely changes the answer.
 
 - **Refusals:** 22 distinct unanswerable questions (hostel Wi-Fi, library hours, placements, cricket and so on): 21 refused, 1 answered by saying the policy does not state it.
 - **Answer-level check** (`python -m scripts.answer_eval`, automated substring rules, 19 fact questions and 3 refusals, facts taken from the PDFs): 22 of 22 passed. Crude, and a pass is not proof. It caught a real bug: a CGPA-planning rule fired on "minimum CGPA required for Honors" and the question was refused.
 - **Common student questions** (15, including six that a friend asked): 11 answered with citations (not each graded against the PDFs), 4 refused (bonafide certificate, provisional transcript, scholarships, fee refund policy; the documents mention refunds only for the security deposit, hostel sharing and semester leave).
-- **Deterministic tests** (no model calls, run in CI on every push): `chat_check`, `planner_check` (several targets, a known grade, unreachable targets), `failover_check`, and a retrieval gate that fails the build if hit@3 drops below 90% on any set.
 - **Real users:** not measured yet. The app collects ratings; `scripts/feedback_report.py` summarises them.
-- **Caveats:** the sets are small and written by me. My first run scored 32% hit@3 on the dev set; an audit showed 21 of the 27 misses were wrong page labels in my own questions, not retrieval failures (see `docs/DEVLOG.md`).
 
 ## Design decisions
-- **Keyword search in production.** Keyword search matched or beat hybrid and semantic search on my sets (hit@3 on dev / test / informal, when twelve documents were indexed: keyword 100 / 100 / 94, hybrid 97 / 93 / 88, semantic 83 / 93 / 76), and the free host has 512 MB of RAM, which cannot hold the embedding model.
 - **Loose relevance gate.** BM25 scores depend on question length, so a short valid question scored below an off-topic one with a single rare-word match; no threshold separated them. The gate only drops questions with no match and the model judges the rest.
 - **Maths in code.** The model gave 5.29 in one run and 5.24 in the next for the same question, so the arithmetic moved to Python.
 - **Second opinion on refusals.** A model sometimes refuses a question its sources answer; asking the other model once recovers many of them, at the cost of a few extra seconds on real refusals.
